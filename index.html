@@ -1,0 +1,1317 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0b63c5">
+</head>
+<body>
+<title>Peta Waspada</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;800&display=swap">
+<style>
+/* Layout: peta layar penuh; kartu melayang di atas (pencarian, belokan, peringatan) dan panel bawah (info/kendali). */
+:root{--bg:#eef2f4;--surface:#ffffff;--ink:#12212b;--muted:#566874;--line:#d6dee3;--accent:#0b63c5;--accent-ink:#ffffff;--danger:#b42318;--ok:#0f766e;--map-bg:#e8edef;--grid:#d3dbe0;--shadow:0 6px 24px rgba(10,30,45,.18);--font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1a22;--surface:#16252f;--ink:#e8f0f4;--muted:#9bb0bc;--line:#2a3d49;--accent:#5aa7ff;--accent-ink:#06223f;--danger:#ff8a80;--ok:#4fd1b9;--map-bg:#1b2a33;--grid:#26383f;--shadow:0 6px 24px rgba(0,0,0,.5);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1a22;--surface:#16252f;--ink:#e8f0f4;--muted:#9bb0bc;--line:#2a3d49;--accent:#5aa7ff;--accent-ink:#06223f;--danger:#ff8a80;--ok:#4fd1b9;--map-bg:#1b2a33;--grid:#26383f;--shadow:0 6px 24px rgba(0,0,0,.5);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.45 var(--font);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#app{position:fixed;inset:0;background:var(--map-bg);touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#stack{position:absolute;top:0;left:0;right:0;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));pointer-events:none;max-width:480px}
+#stack>*{pointer-events:auto}
+.card{background:var(--surface);border-radius:16px;box-shadow:var(--shadow)}
+#search{display:flex;gap:6px;padding:6px;background:var(--surface);border-radius:16px;box-shadow:var(--shadow)}
+#q{flex:1;min-width:0;border:0;background:transparent;padding:10px 12px;font-size:16px;outline:none}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;background:var(--accent);color:var(--accent-ink);min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.block{width:100%}
+.btn:disabled{opacity:.55;cursor:default}
+#results{list-style:none;margin:0;padding:4px;background:var(--surface);border-radius:16px;box-shadow:var(--shadow)}
+#results button{width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:12px;display:block}
+#results button:hover{background:var(--bg)}
+#results small{display:block;color:var(--muted)}
+#nav{display:flex;gap:12px;align-items:center;padding:12px 14px}
+#nav .arrow{flex:none;width:58px;height:58px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:34px;font-weight:800}
+#nav .dist{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#nav .txt{min-width:0}
+#nav .txt div:last-child{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+#alert{display:flex;gap:12px;align-items:center;padding:12px 14px;background:var(--hz,#b45309);color:#fff;border-radius:16px;box-shadow:var(--shadow)}
+#alert .ico{flex:none;font-size:36px;line-height:1;background:#fff;border-radius:14px;width:56px;height:56px;display:grid;place-items:center}
+#alert .lbl{font-size:20px;font-weight:800;line-height:1.15}
+#alert .sub{opacity:.95;font-variant-numeric:tabular-nums}
+#alert .lim{margin-left:auto;flex:none;text-align:center;background:#fff;color:#12212b;border-radius:12px;padding:6px 10px;font-weight:800;line-height:1.1}
+#alert .lim small{display:block;font-size:11px;font-weight:600;color:#566874}
+#alert.over{animation:pulse .7s infinite alternate}
+#alert.over .lim{background:#b42318;color:#fff}
+#alert.over .lim small{color:#ffd7d3}
+@keyframes pulse{to{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){#alert.over{animation:none}}
+#toast{padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:600;box-shadow:var(--shadow)}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:64%;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;box-shadow:var(--shadow);padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#sheet h1{font-size:20px;line-height:1.2;margin:0 0 4px;font-weight:800}
+#sheet h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;font-weight:800}
+#sheet p{margin:0 0 10px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>.btn{flex:1 1 140px}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
+.legend button{display:flex;gap:10px;align-items:center;text-align:left;border:1.5px solid var(--line);background:transparent;border-radius:12px;padding:8px 10px;min-height:48px}
+.legend button[aria-pressed="false"]{opacity:.45}
+.legend .i{font-size:22px;flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 2.5px var(--c)}
+.legend b{display:block;line-height:1.15}
+.legend small{color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+.stats{display:flex;gap:18px;margin:2px 0 10px}
+.stats b{font-size:22px;font-weight:800;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{color:var(--muted);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border-radius:999px;padding:4px 10px;background:var(--bg);font-weight:700;font-size:13px;white-space:nowrap}
+.list{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column}
+.list li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list .ic{font-size:20px;width:28px;text-align:center}
+.list .d{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud{display:flex;align-items:center;gap:14px}
+.hud .spd{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:right}
+.hud .spd small{display:block;font-size:12px;font-weight:600;color:var(--muted);text-align:right}
+.hud .info{flex:1;min-width:0}
+.hud .info b{font-weight:800}
+.seg{display:flex;gap:4px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.seg span{color:var(--muted);font-size:12.5px;margin-right:4px}
+.seg button{border:1.5px solid var(--line);background:transparent;border-radius:10px;padding:6px 10px;font-weight:700}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#recenter{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--sheet-h,200px) + 12px);width:48px;height:48px;border-radius:50%;border:0;background:var(--surface);box-shadow:var(--shadow);font-size:22px;color:var(--accent)}
+#pop{position:absolute;z-index:5;min-width:210px;max-width:290px;padding:8px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow)}
+#pop h3{margin:6px 8px 2px;font-size:15px}
+#pop p{margin:0 8px 8px;color:var(--muted);font-size:13px}
+#pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px;border-radius:10px;font-weight:600}
+#pop button:hover{background:var(--bg)}
+#attrib{position:absolute;right:6px;top:calc(4px + env(safe-area-inset-top,0px));font-size:10px;color:var(--muted);background:color-mix(in srgb,var(--surface) 80%,transparent);padding:1px 6px;border-radius:6px;pointer-events:none;display:none}
+#app.tiles #attrib{display:block}
+.col{display:flex;flex-direction:column;gap:8px}
+#notes{display:block;width:100%;min-height:130px;margin-top:8px;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}
+@media (min-width:760px){
+ #sheet{left:12px;right:auto;bottom:12px;width:430px;border-radius:20px;max-height:calc(100% - 140px)}
+ #recenter{bottom:24px}
+}
+</style>
+<div id="app">
+ <canvas id="map" aria-label="Peta"></canvas>
+ <div id="stack">
+  <form id="search" role="search" autocomplete="off">
+   <input id="q" type="search" placeholder="Cari alamat atau tempat tujuan" aria-label="Cari tujuan" enterkeyhint="search">
+   <button class="btn" id="go" type="submit">Cari</button>
+  </form>
+  <ul id="results" hidden></ul>
+  <div id="nav" class="card" hidden>
+   <div class="arrow" id="navArrow" aria-hidden="true">↑</div>
+   <div class="txt"><div class="dist" id="navDist">-</div><div id="navText"></div><div id="navStreet"></div></div>
+  </div>
+  <div id="alert" hidden role="alert" aria-live="assertive">
+   <div class="ico" id="alIcon" aria-hidden="true"></div>
+   <div><div class="lbl" id="alLabel"></div><div class="sub" id="alSub"></div></div>
+   <div class="lim"><span id="alLim"></span><small>km/jam</small></div>
+  </div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+ </div>
+ <button id="recenter" hidden aria-label="Pusatkan peta ke posisi saya">◎</button>
+ <div id="pop" hidden></div>
+ <div id="attrib">© OpenStreetMap contributors</div>
+ <section id="sheet" aria-live="polite"></section>
+</div>
+<script>
+'use strict';
+/* ===== Geometri & data (tanpa DOM) ===== */
+const RAD = Math.PI / 180, EARTH = 6371008.8;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function dist(a, b) {
+  const dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function bearing(a, b) {
+  const y = Math.sin((b.lon - a.lon) * RAD) * Math.cos(b.lat * RAD);
+  const x = Math.cos(a.lat * RAD) * Math.sin(b.lat * RAD) - Math.sin(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.cos((b.lon - a.lon) * RAD);
+  return (Math.atan2(y, x) / RAD + 360) % 360;
+}
+const angDiff = (a, b) => ((b - a + 540) % 360) - 180; // b - a dalam [-180,180)
+function offsetPt(p, brg, m) {
+  return { lat: p.lat + Math.cos(brg * RAD) * m / 110540, lon: p.lon + Math.sin(brg * RAD) * m / (111320 * Math.cos(p.lat * RAD)) };
+}
+function buildCum(pts) { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + dist(pts[i - 1], pts[i])); return c; }
+function pointAt(pts, cum, s) {
+  const n = pts.length;
+  if (s <= 0) return pts[0];
+  if (s >= cum[n - 1]) return pts[n - 1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
+  const t = (s - cum[lo]) / ((cum[hi] - cum[lo]) || 1);
+  return { lat: pts[lo].lat + (pts[hi].lat - pts[lo].lat) * t, lon: pts[lo].lon + (pts[hi].lon - pts[lo].lon) * t };
+}
+
+/* Tikungan tajam: perubahan arah >= 60 derajat dalam jendela 50 m. d>0 = ke kanan. */
+function detectCurves(pts, cum, opt) {
+  opt = opt || {};
+  const win = opt.win || 25, step = opt.step || 8, min = opt.min || 60, L = cum[cum.length - 1];
+  const out = [];
+  if (L < 2 * win + step) return out;
+  let run = null;
+  for (let s = win; s <= L - win; s += step) {
+    const p0 = pointAt(pts, cum, s - win), p1 = pointAt(pts, cum, s), p2 = pointAt(pts, cum, s + win);
+    const d = angDiff(bearing(p0, p1), bearing(p1, p2));
+    if (Math.abs(d) >= min) {
+      if (run && s - run.last <= step * 1.5) {
+        run.last = s;
+        if (Math.abs(d) > Math.abs(run.best.d)) run.best = { s, d, p: p1 };
+      } else {
+        if (run) out.push(run.best);
+        run = { last: s, best: { s, d, p: p1 } };
+      }
+    } else if (run && s - run.last > step * 1.5) { out.push(run.best); run = null; }
+  }
+  if (run) out.push(run.best);
+  return out;
+}
+
+/* Proyeksikan posisi ke rute: {idx, along, off}. hint = indeks terakhir, supaya cepat. */
+function snapToRoute(route, pos, hint) {
+  const pts = route.pts, cum = route.cum, n = pts.length;
+  const scan = (a, b) => {
+    let best = null;
+    for (let i = a; i < b; i++) {
+      const A = pts[i], B = pts[i + 1], k = Math.cos(A.lat * RAD) * 111320;
+      const bx = (B.lon - A.lon) * k, by = (B.lat - A.lat) * 110540;
+      const px = (pos.lon - A.lon) * k, py = (pos.lat - A.lat) * 110540;
+      const l2 = bx * bx + by * by;
+      const t = l2 ? clamp((px * bx + py * by) / l2, 0, 1) : 0;
+      const d = Math.hypot(px - t * bx, py - t * by);
+      if (!best || d < best.off) best = { idx: i, off: d, along: cum[i] + t * (cum[i + 1] - cum[i]) };
+    }
+    return best;
+  };
+  let r = scan(Math.max(0, hint - 5), Math.min(n - 1, hint + 120));
+  if (!r || r.off > 50) { const f = scan(0, n - 1); if (f && (!r || f.off < r.off)) r = f; }
+  return r;
+}
+
+/* ===== Jenis titik rawan ===== */
+const HZ = {
+  sekolah:   { label: 'Sekolah',            icon: '🏫', color: '#b45309', speed: 25, tol: 70, say: 'Banyak anak menyeberang.',                       tip: 'Anak-anak sering menyeberang' },
+  masjid:    { label: 'Masjid',             icon: '🕌', color: '#0f766e', speed: 30, tol: 70, say: 'Jamaah berjalan kaki dan kendaraan sering berhenti.', tip: 'Jamaah berjalan kaki, ramai saat salat' },
+  zebra:     { label: 'Penyeberangan',      icon: '🚸', color: '#6d28d9', speed: 20, tol: 30, say: 'Pejalan kaki menyeberang.',                       tip: 'Pejalan kaki menyeberang' },
+  rs:        { label: 'Rumah sakit',        icon: '🏥', color: '#b91c1c', speed: 30, tol: 70, say: 'Ambulans sering keluar masuk.',                  tip: 'Ambulans keluar masuk' },
+  pasar:     { label: 'Pasar',              icon: '🛒', color: '#c2410c', speed: 20, tol: 70, say: 'Ramai pejalan kaki dan kendaraan berhenti mendadak.', tip: 'Ramai, kendaraan berhenti mendadak' },
+  hump:      { label: 'Polisi tidur',       icon: '🚧', color: '#946200', speed: 15, tol: 25, say: 'Ada polisi tidur.',                              tip: 'Permukaan jalan meninggi' },
+  rel:       { label: 'Perlintasan kereta', icon: '🚆', color: '#7f1d1d', speed: 10, tol: 35, say: 'Berhenti, lihat kiri dan kanan.',                tip: 'Berhenti, lihat kiri dan kanan' },
+  tikungan:  { label: 'Tikungan tajam',     icon: '⚠️', color: '#be123c', speed: 30, tol: 28, say: 'Jalan menikung tajam.',                         tip: 'Jalan menikung tajam' }
+};
+const HZ_ORDER = ['sekolah', 'masjid', 'zebra', 'tikungan', 'hump', 'rs', 'pasar', 'rel'];
+
+function hzLabel(h) {
+  if (h.type !== 'tikungan') return HZ[h.type].label;
+  const base = h.sev === 2 ? 'Tikungan sangat tajam' : 'Tikungan tajam';
+  return h.dir ? base + ' ke ' + h.dir : base;
+}
+
+/* ===== OpenStreetMap lewat Overpass ===== */
+function classify(t) {
+  const a = t.amenity;
+  if (a === 'school' || a === 'kindergarten' || a === 'college' || a === 'university') return 'sekolah';
+  if ((a === 'place_of_worship' && t.religion === 'muslim') || t.building === 'mosque') return 'masjid';
+  if (a === 'hospital') return 'rs';
+  if (a === 'marketplace') return 'pasar';
+  if (t.highway === 'crossing' && t.crossing !== 'unmarked') return 'zebra';
+  if (t.traffic_calming) return 'hump';
+  if (t.railway === 'level_crossing') return 'rel';
+  return null;
+}
+function clusterHz(list, radii) {
+  const out = [];
+  for (const h of list) {
+    const near = out.find(x => x.type === h.type && dist(x, h) < (radii[h.type] || 40));
+    if (near) { if (!near.name && h.name) near.name = h.name; } else out.push(h);
+  }
+  return out;
+}
+function parsePois(js) {
+  const out = [];
+  for (const e of (js && js.elements) || []) {
+    const t = e.tags || {}, type = classify(t);
+    if (!type) continue;
+    const lat = e.lat != null ? e.lat : (e.center && e.center.lat), lon = e.lon != null ? e.lon : (e.center && e.center.lon);
+    if (lat == null || lon == null) continue;
+    out.push({ id: 'o' + e.type[0] + e.id, type, lat, lon, name: t.name || '' });
+  }
+  return clusterHz(out, { sekolah: 90, masjid: 70, rs: 120, pasar: 80, zebra: 20, hump: 15, rel: 30 });
+}
+function parseRoadCurves(js) {
+  const out = [];
+  for (const e of (js && js.elements) || []) {
+    if (e.type !== 'way' || !e.geometry || e.geometry.length < 3) continue;
+    const pts = e.geometry.map(g => ({ lat: g.lat, lon: g.lon })), cum = buildCum(pts);
+    if (cum[cum.length - 1] < 60) continue;
+    for (const c of detectCurves(pts, cum)) {
+      out.push({ id: 'c' + e.id + '_' + Math.round(c.s), type: 'tikungan', lat: c.p.lat, lon: c.p.lon, name: (e.tags && e.tags.name) || '', sev: Math.abs(c.d) >= 110 ? 2 : 1, dir: null });
+    }
+  }
+  return clusterHz(out, { tikungan: 35 });
+}
+function poiQuery(a, an) {
+  return '[out:json][timeout:25];(' +
+    'nwr' + a + '["amenity"~"^(school|kindergarten|college|university|hospital|marketplace)$"];' +
+    'nwr' + a + '["amenity"="place_of_worship"]["religion"="muslim"];' +
+    'nwr' + a + '["building"="mosque"];' +
+    'node' + an + '["highway"="crossing"]["crossing"!="unmarked"];' +
+    'node' + an + '["traffic_calming"~"^(bump|hump|table|cushion|rumble_strip)$"];' +
+    'node' + an + '["railway"="level_crossing"];);out center tags;';
+}
+function roadQuery(a) {
+  return '[out:json][timeout:25];way' + a + '["highway"~"^(trunk|primary|secondary|tertiary|unclassified)$"];out geom;';
+}
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+async function fetchJSON(url, opt, ms) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms || 25000);
+  try {
+    const r = await fetch(url, Object.assign({ signal: ctl.signal }, opt || {}));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+async function overpass(q) {
+  let err;
+  for (const ep of OVERPASS) {
+    try { return await fetchJSON(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 28000); }
+    catch (e) { err = e; }
+  }
+  throw err;
+}
+
+/* ===== Rute (OSRM) + kalimat petunjuk berbahasa Indonesia ===== */
+const ARROW = { left: '↰', right: '↱', 'slight left': '↖', 'slight right': '↗', 'sharp left': '↙', 'sharp right': '↘', straight: '↑', uturn: '↶' };
+function sideOf(m) { return /left/.test(m || '') ? 'kiri' : /right/.test(m || '') ? 'kanan' : ''; }
+function stepText(st) {
+  const m = st.modifier || '', side = sideOf(m), to = st.name ? ' ke ' + st.name : '';
+  switch (st.type) {
+    case 'depart': return 'Mulai perjalanan' + (st.name ? ' di ' + st.name : '');
+    case 'arrive': return 'Anda telah tiba di tujuan' + (side ? ', tujuan di sebelah ' + side : '');
+    case 'roundabout': case 'rotary': case 'roundabout turn': return 'Masuk bundaran, ambil jalan keluar ke-' + (st.exit || 1) + (st.name ? ' menuju ' + st.name : '');
+    case 'exit roundabout': case 'exit rotary': return 'Keluar dari bundaran' + to;
+    case 'fork': return 'Di percabangan, ambil jalur ' + (side || 'lurus') + to;
+    case 'merge': return 'Bergabung ke jalur' + (side ? ' ' + side : '') + to;
+    case 'on ramp': case 'off ramp': return 'Ambil jalur ' + (side || 'lurus') + to;
+    case 'end of road': return 'Di ujung jalan, belok ' + (side || 'lurus') + to;
+  }
+  if (m === 'uturn') return 'Putar balik';
+  if (m === 'straight') return 'Lurus' + to;
+  if (/slight/.test(m)) return 'Belok sedikit ke ' + side + to;
+  if (/sharp/.test(m)) return 'Belok tajam ke ' + side + to;
+  if (side) return 'Belok ' + side + to;
+  return 'Lanjutkan' + to;
+}
+const STEP_SKIP = { 'new name': 1, notification: 1, 'use lane': 1 };
+function prepareRoute(pts, rawSteps, extraHz) {
+  const cum = buildCum(pts), total = cum[cum.length - 1];
+  const steps = [];
+  let from = 0;
+  for (const s of rawSteps) {
+    const mv = s.maneuver || {};
+    if (STEP_SKIP[mv.type]) continue;
+    if (mv.type === 'continue' && (!mv.modifier || mv.modifier === 'straight')) continue;
+    const loc = { lat: mv.location[1], lon: mv.location[0] };
+    let best = from, bd = Infinity;
+    for (let i = from; i < Math.min(pts.length, from + 900); i++) { const d = dist(pts[i], loc); if (d < bd) { bd = d; best = i; } }
+    from = best;
+    const st = { type: mv.type, modifier: mv.modifier || '', name: s.name || '', exit: mv.exit, loc, along: cum[best] };
+    st.text = stepText(st);
+    st.arrow = st.type === 'arrive' ? '⚑' : /roundabout|rotary/.test(st.type) ? '⟳' : (ARROW[st.modifier] || '↑');
+    steps.push(st);
+  }
+  if (!steps.length || steps[steps.length - 1].type !== 'arrive') {
+    const last = pts[pts.length - 1];
+    steps.push({ type: 'arrive', modifier: '', name: '', loc: last, along: total, text: 'Anda telah tiba di tujuan', arrow: '⚑' });
+  }
+  /* Tikungan tajam dari geometri; belokan persimpangan yang sudah dipandu langkah tidak dihitung. */
+  const guided = steps.filter(s => s.type !== 'depart' && s.type !== 'arrive');
+  const hz = [];
+  for (const c of detectCurves(pts, cum)) {
+    const near = guided.some(s => Math.abs(s.along - c.s) < (/roundabout|rotary/.test(s.type) ? 90 : 45));
+    if (near) continue;
+    hz.push({ id: 'k' + Math.round(c.s), type: 'tikungan', lat: c.p.lat, lon: c.p.lon, name: '', sev: Math.abs(c.d) >= 110 ? 2 : 1, dir: c.d > 0 ? 'kanan' : 'kiri', along: c.s });
+  }
+  const route = { pts, cum, total, steps, hz };
+  addRouteHazards(route, extraHz || []);
+  return route;
+}
+function addRouteHazards(route, list) {
+  for (const h of list) {
+    if (route.hz.some(x => x.id === h.id)) continue;
+    const sn = snapToRoute(route, h, 0);
+    if (sn && sn.off <= 80) route.hz.push(Object.assign({}, h, { along: sn.along }));
+  }
+  route.hz.sort((a, b) => a.along - b.along);
+}
+async function osrmRoute(a, b) {
+  const url = 'https://router.project-osrm.org/route/v1/driving/' + a.lon + ',' + a.lat + ';' + b.lon + ',' + b.lat + '?overview=full&geometries=geojson&steps=true';
+  const js = await fetchJSON(url, null, 20000);
+  if (js.code !== 'Ok' || !js.routes || !js.routes.length) throw new Error('Rute tidak ditemukan');
+  const r = js.routes[0];
+  return { pts: r.geometry.coordinates.map(c => ({ lat: c[1], lon: c[0] })), steps: [].concat(...r.legs.map(l => l.steps)), dur: r.duration, dist: r.distance };
+}
+function sparse(pts, every, maxN) {
+  const out = [pts[0]]; let acc = 0;
+  for (let i = 1; i < pts.length; i++) { acc += dist(pts[i - 1], pts[i]); if (acc >= every) { out.push(pts[i]); acc = 0; } }
+  out.push(pts[pts.length - 1]);
+  if (out.length > maxN) { const k = Math.ceil(out.length / maxN); return out.filter((_, i) => i % k === 0 || i === out.length - 1); }
+  return out;
+}
+async function fetchRouteHazards(pts) {
+  const sp = sparse(pts, 120, 450), co = sp.map(p => p.lat.toFixed(5) + ',' + p.lon.toFixed(5)).join(',');
+  const js = await overpass(poiQuery('(around:60,' + co + ')', '(around:25,' + co + ')'));
+  return parsePois(js);
+}
+async function fetchAreaHazards(c, r, roadR) {
+  const at = c.lat.toFixed(5) + ',' + c.lon.toFixed(5), a = '(around:' + r + ',' + at + ')';
+  const [pj, rj] = await Promise.all([overpass(poiQuery(a, a)), overpass(roadQuery('(around:' + Math.min(roadR || 800, r) + ',' + at + ')')).catch(() => null)]);
+  return parsePois(pj).concat(rj ? parseRoadCurves(rj) : []);
+}
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+async function geocode(q, box, limit) {
+  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=' + (limit || 5) + '&countrycodes=id&accept-language=id' + (box ? '&viewbox=' + box + '&bounded=1' : '') + '&q=' + encodeURIComponent(q);
+  const js = await fetchJSON(url, null, 15000);
+  return js.map(r => ({ lat: +r.lat, lon: +r.lon, name: r.name || r.display_name.split(',')[0], full: r.display_name }));
+}
+/* Coba beberapa nama sampai ada hasil. Nominatim membatasi 1 permintaan per detik, jadi diberi jeda. */
+async function geocodeFirst(names, box) {
+  for (let i = 0; i < names.length; i++) {
+    if (i) await sleep(1100);
+    const r = await geocode(names[i], box, 1);
+    if (r.length) return r[0];
+  }
+  throw new Error('Tempat "' + names[0] + '" tidak ditemukan di OpenStreetMap.');
+}
+
+/* ===== Kota uji: Purwokerto. Hanya titik awal peta dan nama tempat; data jalan dan titik rawan diambil langsung dari OpenStreetMap. ===== */
+const CITY = {
+  name: 'Purwokerto', center: { lat: -7.42, lon: 109.234 }, box: '109.15,-7.35,109.32,-7.50',
+  routes: [
+    { label: 'Alun-alun ke kampus Unsoed', from: ['Alun-alun Purwokerto', 'Alun Alun Purwokerto'], to: ['Universitas Jenderal Soedirman', 'Unsoed Purwokerto'] },
+    { label: 'Stasiun ke RSUD Margono Soekarjo', from: ['Stasiun Purwokerto'], to: ['RSUD Margono Soekarjo', 'Rumah Sakit Margono Soekarjo', 'Margono Soekarjo'] },
+    { label: 'Terminal Bulupitu ke Alun-alun', from: ['Terminal Bulupitu', 'Terminal Purwokerto'], to: ['Alun-alun Purwokerto', 'Alun Alun Purwokerto'] }
+  ]
+};
+
+/* ===== Demo: rute fiktif untuk mencoba tampilan dan suara tanpa GPS/internet ===== */
+function buildDemo() {
+  const ref = { lat: -6.9, lon: 107.6 }, kx = 111320 * Math.cos(ref.lat * RAD);
+  const xy = (x, y) => ({ lat: ref.lat + y / 110540, lon: ref.lon + x / kx });
+  const W = [[0, 0], [0, 1200], [-500, 1200], [-289, 1670], [-289, 2250], [-700, 2350], [-1300, 2350]];
+  const pts = [xy(W[0][0], W[0][1])];
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let prev = W[0];
+  for (let i = 1; i < W.length; i++) {
+    const C = W[i], N = W[i + 1];
+    const pre = N ? lerp(C, prev, Math.min(12 / len(C, prev), 0.4)) : C;
+    const L = len(prev, pre);
+    for (let s = 10; s < L; s += 10) pts.push(xy(...lerp(prev, pre, s / L)));
+    pts.push(xy(...pre));
+    if (N) {
+      const post = lerp(C, N, Math.min(12 / len(C, N), 0.4));
+      for (let k = 1; k <= 6; k++) { const t = k / 7, a = lerp(pre, C, t), b = lerp(C, post, t); pts.push(xy(...lerp(a, b, t))); }
+      pts.push(xy(...post)); prev = post;
+    }
+  }
+  const cum = buildCum(pts);
+  const at = (s, off, type, name) => {
+    const p = pointAt(pts, cum, s), b = bearing(pointAt(pts, cum, s - 6), pointAt(pts, cum, s + 6));
+    const q = off ? offsetPt(p, b + 90, off) : p;
+    return { id: 'demo' + type + s, type, lat: q.lat, lon: q.lon, name };
+  };
+  const loc1 = pts[Math.round(1200 / 10)];
+  const raw = [
+    { maneuver: { type: 'depart', location: [pts[0].lon, pts[0].lat] }, name: 'Jalan Demo' },
+    { maneuver: { type: 'turn', modifier: 'left', location: [loc1.lon, loc1.lat] }, name: 'Jalan Melati' },
+    { maneuver: { type: 'arrive', location: [pts[pts.length - 1].lon, pts[pts.length - 1].lat] }, name: '' }
+  ];
+  const extra = [at(430, 18, 'sekolah', 'SD Harapan (contoh)'), at(700, 0, 'zebra', ''), at(980, -22, 'masjid', 'Masjid Al-Ikhlas (contoh)'),
+    at(2000, 0, 'hump', ''), at(2500, 0, 'rel', ''), at(2900, 25, 'rs', 'RS Sehat (contoh)'), at(3500, 0, 'zebra', '')];
+  const route = prepareRoute(pts, raw, extra);
+  route.demo = true; route.fake = true; route.dest = pts[pts.length - 1]; route.destName = 'Tujuan demo';
+  route.dur = route.total / (35 / 3.6);
+  return route;
+}
+/* ===== State & helper DOM ===== */
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+  return e;
+}
+const S = {
+  mode: 'idle',            // idle | preview | nav | watch
+  route: null, hz: [], custom: [], off: new Set(),
+  pos: null, prev: null, heading: null, speedKmh: 0,
+  hint: 0, along: 0, stepIdx: 1, said: new Map(), stepSaid: {}, target: null,
+  demo: false, sim: false, job: 0, loadNote: '', dest: null, destName: '', watchCenter: null, loading: false, lastReroute: 0, netBad: false
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('pw_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('pw_' + k, JSON.stringify(v)); } catch (e) { /* tidak tersimpan */ } }
+};
+
+/* ===== Mesin peta kanvas (ubin OSM) ===== */
+const cv = $('map'), ctx = cv.getContext('2d');
+const M = { lat: -6.2, lon: 106.82, zoom: 12, w: 300, h: 300, dpr: 1, tiles: true, follow: false };
+/* Sumber ubin peta. Ganti di sini bila memakai penyedia lain (misalnya yang memakai kunci API). */
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const tileCache = new Map();
+let colors = null, rafPending = false;
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function worldPx(lat, lon, z) {
+  const s = 256 * Math.pow(2, z), sin = Math.sin(clamp(lat, -85.05, 85.05) * RAD);
+  return { x: (lon + 180) / 360 * s, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * s };
+}
+function unproj(x, y, z) {
+  const s = 256 * Math.pow(2, z), n = Math.PI - 2 * Math.PI * y / s;
+  return { lat: Math.atan(Math.sinh(n)) / RAD, lon: x / s * 360 - 180 };
+}
+function makeProj() {
+  const s = 256 * Math.pow(2, M.zoom), c = worldPx(M.lat, M.lon, M.zoom);
+  return p => {
+    const sin = Math.sin(clamp(p.lat, -85.05, 85.05) * RAD);
+    return { x: M.w / 2 + (p.lon + 180) / 360 * s - c.x, y: M.h / 2 + (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * s - c.y };
+  };
+}
+const toScreen = p => makeProj()(p);
+function fromScreen(x, y) { const c = worldPx(M.lat, M.lon, M.zoom); return unproj(c.x + x - M.w / 2, c.y + y - M.h / 2, M.zoom); }
+function panBy(dx, dy) {
+  const c = worldPx(M.lat, M.lon, M.zoom), n = unproj(c.x - dx, c.y - dy, M.zoom);
+  M.lat = clamp(n.lat, -84, 84); M.lon = ((n.lon + 540) % 360) - 180;
+}
+function zoomAt(x, y, dz) {
+  const g = fromScreen(x, y);
+  M.zoom = clamp(M.zoom + dz, 3, 19);
+  const w = worldPx(g.lat, g.lon, M.zoom), n = unproj(w.x - (x - M.w / 2), w.y - (y - M.h / 2), M.zoom);
+  M.lat = clamp(n.lat, -84, 84); M.lon = n.lon;
+  requestDraw();
+}
+function centerOn(p, yFrac) {
+  M.lat = p.lat; M.lon = p.lon;
+  if (yFrac && yFrac !== 0.5) panBy(0, (yFrac - 0.5) * M.h);
+  requestDraw();
+}
+/* Ruang peta yang tidak tertutup kartu: panel kiri di layar lebar, panel bawah di ponsel. */
+function mapInsets() {
+  if (M.w >= 760) return { top: 90, bottom: 24, left: 470, right: 24 };
+  const sh = Math.min($('sheet').offsetHeight, M.h * 0.64);
+  return { top: 150, bottom: sh + 24, left: 16, right: 16 };
+}
+function fitPoints(pts) {
+  const I = mapInsets();
+  let a = 90, b = -90, c = 180, d = -180;
+  for (const p of pts) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
+  const availW = Math.max(120, M.w - I.left - I.right), availH = Math.max(120, M.h - I.top - I.bottom);
+  let z = 18;
+  for (; z > 3; z--) {
+    const p1 = worldPx(b, c, z), p2 = worldPx(a, d, z);
+    if (p2.x - p1.x <= availW && p2.y - p1.y <= availH) break;
+  }
+  M.zoom = z;
+  const w1 = worldPx(b, c, z), w2 = worldPx(a, d, z), mid = unproj((w1.x + w2.x) / 2, (w1.y + w2.y) / 2, z);
+  M.lat = mid.lat; M.lon = mid.lon;
+  panBy(I.left + availW / 2 - M.w / 2, I.top + availH / 2 - M.h / 2);
+  requestDraw();
+}
+function resize() {
+  const r = $('app').getBoundingClientRect();
+  M.w = Math.max(100, r.width); M.h = Math.max(100, r.height); M.dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(M.w * M.dpr); cv.height = Math.round(M.h * M.dpr);
+  $('app').style.setProperty('--sheet-h', $('sheet').offsetHeight + 'px');
+  requestDraw();
+}
+function requestDraw() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => { rafPending = false; draw(); });
+}
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), g = k => cs.getPropertyValue(k).trim();
+  colors = { bg: g('--map-bg'), grid: g('--grid'), accent: g('--accent'), surface: g('--surface'), muted: g('--muted'), ink: g('--ink') };
+}
+function drawTiles() {
+  const tz = clamp(Math.round(M.zoom), 3, 19), sc = Math.pow(2, M.zoom - tz), ts = 256 * sc;
+  const c = worldPx(M.lat, M.lon, M.zoom), x0 = c.x - M.w / 2, y0 = c.y - M.h / 2, n = Math.pow(2, tz);
+  const tx0 = Math.floor(x0 / ts), ty0 = Math.floor(y0 / ts), tx1 = Math.floor((x0 + M.w) / ts), ty1 = Math.floor((y0 + M.h) / ts);
+  for (let ty = ty0; ty <= ty1; ty++) {
+    if (ty < 0 || ty >= n) continue;
+    for (let tx = tx0; tx <= tx1; tx++) {
+      const wx = ((tx % n) + n) % n, key = tz + '/' + wx + '/' + ty;
+      let img = tileCache.get(key);
+      if (!img) {
+        img = new Image();
+        img.onload = requestDraw;
+        img.onerror = () => { img.bad = true; noteTileFail(); };
+        img.referrerPolicy = 'strict-origin-when-cross-origin';
+        img.src = TILE_URL.replace('{z}', tz).replace('{x}', wx).replace('{y}', ty);
+        tileCache.set(key, img);
+        if (tileCache.size > 450) tileCache.delete(tileCache.keys().next().value);
+      }
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, tx * ts - x0, ty * ts - y0, ts + 0.6, ts + 0.6);
+    }
+  }
+}
+let tileFails = 0;
+function noteTileFail() {
+  if (++tileFails !== 6) return;
+  S.netBad = true;
+  if (S.mode === 'idle') renderSheet();
+  else toast('Ubin peta tidak termuat. Periksa koneksi internet.', 5000);
+}
+function drawGrid() {
+  const c = worldPx(M.lat, M.lon, M.zoom), g = 80;
+  const ox = -(((c.x - M.w / 2) % g) + g) % g, oy = -(((c.y - M.h / 2) % g) + g) % g;
+  ctx.strokeStyle = colors.grid; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = ox; x < M.w; x += g) { ctx.moveTo(x, 0); ctx.lineTo(x, M.h); }
+  for (let y = oy; y < M.h; y += g) { ctx.moveTo(0, y); ctx.lineTo(M.w, y); }
+  ctx.stroke();
+}
+function activeHz() { return (S.route ? S.route.hz : S.hz.concat(S.custom)).filter(x => !S.off.has(x.type)); }
+function drawPath(P, pts, from, to) {
+  ctx.beginPath();
+  let started = false;
+  for (let i = from; i <= to; i++) { const p = P(pts[i]); if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y); }
+  ctx.stroke();
+}
+function draw() {
+  if (!colors) readColors();
+  ctx.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
+  ctx.fillStyle = colors.bg; ctx.fillRect(0, 0, M.w, M.h);
+  drawGrid();
+  if (M.tiles) drawTiles();
+  const P = makeProj();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const r = S.route;
+  if (r) {
+    const done = S.mode === 'nav' ? Math.min(S.hint, r.pts.length - 1) : 0;
+    ctx.strokeStyle = colors.surface; ctx.lineWidth = 11; drawPath(P, r.pts, 0, r.pts.length - 1);
+    if (done > 0) { ctx.strokeStyle = colors.muted; ctx.lineWidth = 6; drawPath(P, r.pts, 0, done); }
+    ctx.strokeStyle = colors.accent; ctx.lineWidth = 6; drawPath(P, r.pts, done, r.pts.length - 1);
+    const d = P(r.pts[r.pts.length - 1]);
+    ctx.fillStyle = '#b42318'; ctx.beginPath(); ctx.arc(d.x, d.y, 9, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  if (!r && S.dest) {
+    const d = P(S.dest);
+    ctx.fillStyle = '#b42318'; ctx.beginPath(); ctx.arc(d.x, d.y, 9, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  /* titik rawan */
+  if (M.zoom >= 13) {
+    const big = M.zoom >= 15, rad = M.zoom >= 16 ? 17 : big ? 14 : 7, now = performance.now();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const hz of activeHz()) {
+      const p = P(hz);
+      if (p.x < -30 || p.y < -30 || p.x > M.w + 30 || p.y > M.h + 30) continue;
+      const col = HZ[hz.type].color;
+      if (S.target && S.target.id === hz.id && !reduceMotion) {
+        const k = (now % 1200) / 1200;
+        ctx.strokeStyle = col; ctx.globalAlpha = 1 - k; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4 + k * 22, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 7);
+      ctx.fillStyle = big ? '#fff' : col; ctx.fill();
+      ctx.lineWidth = big ? 3 : 2; ctx.strokeStyle = big ? col : '#fff'; ctx.stroke();
+      if (big) { ctx.font = Math.round(rad * 1.15) + 'px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; ctx.fillStyle = '#000'; ctx.fillText(HZ[hz.type].icon, p.x, p.y + 1); }
+    }
+  }
+  /* posisi pengguna */
+  if (S.pos) {
+    const u = P(S.pos);
+    if (S.pos.acc && S.pos.acc > 8) {
+      const pxm = (256 * Math.pow(2, M.zoom)) / (40075016.7 * Math.cos(S.pos.lat * RAD)), rr = Math.min(S.pos.acc * pxm, 120);
+      ctx.fillStyle = colors.accent; ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(u.x, u.y, rr, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.save(); ctx.translate(u.x, u.y);
+    if (S.heading != null) ctx.rotate(S.heading * RAD);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.fill();
+    ctx.fillStyle = colors.accent; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 7); ctx.fill();
+    if (S.heading != null) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5.5, 5); ctx.lineTo(0, 2); ctx.lineTo(-5.5, 5); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  if (S.target && !reduceMotion) requestDraw();
+}
+
+/* ===== Gestur ===== */
+const ptrs = new Map(); const gest = { moved: 0, t: 0, lp: null, sx: 0, sy: 0 };
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  closePop();
+  if (ptrs.size === 1) {
+    gest.moved = 0; gest.t = performance.now(); gest.sx = e.offsetX; gest.sy = e.offsetY;
+    clearTimeout(gest.lp);
+    gest.lp = setTimeout(() => { if (gest.moved < 8 && ptrs.size === 1) { gest.moved = 99; onMapLong(gest.sx, gest.sy); } }, 650);
+  } else { clearTimeout(gest.lp); gest.moved = 99; }
+});
+cv.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  const nx = e.offsetX, ny = e.offsetY;
+  if (ptrs.size === 1) {
+    const dx = nx - p.x, dy = ny - p.y;
+    gest.moved += Math.abs(dx) + Math.abs(dy);
+    if (gest.moved >= 8) { panBy(dx, dy); if (M.follow) { M.follow = false; syncRecenter(); } }
+  } else if (ptrs.size === 2) {
+    const o = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1];
+    const d0 = Math.hypot(p.x - o.x, p.y - o.y), d1 = Math.hypot(nx - o.x, ny - o.y);
+    if (d0 > 0 && d1 > 0) { zoomAt((nx + o.x) / 2, (ny + o.y) / 2, Math.log2(d1 / d0)); if (M.follow) { M.follow = false; syncRecenter(); } }
+  }
+  p.x = nx; p.y = ny;
+  requestDraw();
+});
+function endPtr(e) {
+  const wasOne = ptrs.size === 1;
+  ptrs.delete(e.pointerId);
+  clearTimeout(gest.lp);
+  if (wasOne && gest.moved < 8 && performance.now() - gest.t < 500) onMapTap(e.offsetX, e.offsetY);
+}
+cv.addEventListener('pointerup', endPtr);
+cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); clearTimeout(gest.lp); });
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, -e.deltaY * 0.0016); }, { passive: false });
+cv.addEventListener('dblclick', e => zoomAt(e.offsetX, e.offsetY, 1));
+
+function hitHazard(x, y) {
+  if (M.zoom < 13) return null;
+  const P = makeProj(); let best = null, bd = 26;
+  for (const hz of activeHz()) { const p = P(hz), d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = hz; } }
+  return best;
+}
+function closePop() { $('pop').hidden = true; }
+function showPop(x, y, kids) {
+  const pop = $('pop'); pop.replaceChildren(...kids); pop.hidden = false;
+  pop.style.left = clamp(x - 105, 8, M.w - 300) + 'px';
+  pop.style.top = clamp(y + 12, 70, M.h - 230) + 'px';
+}
+function onMapTap(x, y) {
+  const hz = hitHazard(x, y);
+  if (!hz) return;
+  const meta = HZ[hz.type];
+  const kids = [h('h3', null, meta.icon + ' ' + hzLabel(hz)), h('p', null, (hz.name ? hz.name + '. ' : '') + meta.tip + '. Kecepatan disarankan maksimal ' + meta.speed + ' km/jam.')];
+  if (hz.mine) kids.push(h('button', { onclick: () => { removeCustom(hz.id); closePop(); } }, 'Hapus laporan ini'));
+  showPop(x, y, kids);
+}
+function onMapLong(x, y) {
+  const g = fromScreen(x, y);
+  const kids = [h('h3', null, 'Titik ini')];
+  if (S.mode === 'idle' || S.mode === 'preview') kids.push(h('button', { onclick: () => { closePop(); setDestination(g, 'Titik di peta'); } }, 'Rute ke sini'));
+  kids.push(h('p', null, 'Laporkan titik rawan yang belum ada di peta:'));
+  for (const t of HZ_ORDER) kids.push(h('button', { onclick: () => { addCustom(t, g); closePop(); } }, HZ[t].icon + ' ' + HZ[t].label));
+  showPop(x, y, kids);
+}
+function syncRecenter() { $('recenter').hidden = !(S.pos && (S.mode === 'nav' || S.mode === 'watch') && !M.follow); }
+function addCustom(type, g) {
+  const hz = { id: 'u' + Date.now(), type, lat: g.lat, lon: g.lon, name: 'Laporan Anda', mine: true, sev: 1 };
+  S.custom.push(hz);
+  if (S.route) addRouteHazards(S.route, [hz]);
+  store.set('custom', S.custom);
+  toast(HZ[type].label + ' ditambahkan. Tersimpan di perangkat ini.');
+  renderSheet(); requestDraw();
+}
+function removeCustom(id) {
+  S.custom = S.custom.filter(x => x.id !== id);
+  if (S.route) S.route.hz = S.route.hz.filter(x => x.id !== id);
+  store.set('custom', S.custom);
+  renderSheet(); requestDraw();
+}
+/* ===== Format ===== */
+const fmtDist = m => m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(m / 10) * 10) + ' m';
+const fmtMin = s => { const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? Math.floor(m / 60) + ' j ' + (m % 60) + ' mnt' : m + ' mnt'; };
+const clock = secs => new Date(Date.now() + secs * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+const lowerFirst = s => s ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+function sayDist(d) {
+  if (d >= 950) return (Math.round(d / 100) / 10).toString().replace('.', ',') + ' kilometer';
+  return (d >= 200 ? Math.round(d / 50) * 50 : Math.max(10, Math.round(d / 10) * 10)) + ' meter';
+}
+let toastT = null;
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || 3500); }
+
+/* ===== Suara ===== */
+const Voice = {
+  on: store.get('voice', true), voice: null, uid: 0, curPrio: 0, q: null, ac: null,
+  init() {
+    if (!('speechSynthesis' in window)) return;
+    const pick = () => {
+      const vs = speechSynthesis.getVoices();
+      this.voice = vs.find(v => /^id([-_]|$)/i.test(v.lang)) || vs.find(v => /^ms/i.test(v.lang)) || null;
+      if (S.mode === 'idle') renderSheet(); // daftar suara sering baru siap beberapa saat setelah halaman terbuka
+    };
+    pick();
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', pick);
+  },
+  unlock() {
+    try {
+      if (!this.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ac = new AC(); }
+      if (this.ac && this.ac.state === 'suspended') this.ac.resume();
+    } catch (e) { /* tanpa bunyi bip */ }
+  },
+  beep(n) {
+    if (!this.on || !this.ac) return;
+    try {
+      const t0 = this.ac.currentTime;
+      for (let i = 0; i < (n || 2); i++) {
+        const o = this.ac.createOscillator(), g = this.ac.createGain(), t = t0 + i * 0.17;
+        o.frequency.value = i % 2 ? 880 : 660;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+        o.connect(g); g.connect(this.ac.destination); o.start(t); o.stop(t + 0.16);
+      }
+    } catch (e) { /* abaikan */ }
+  },
+  speak(text, prio) {
+    prio = prio || 1;
+    if (!this.on || !('speechSynthesis' in window)) return;
+    try {
+      const busy = speechSynthesis.speaking || speechSynthesis.pending;
+      if (busy && this.curPrio >= prio) { this.q = { text, prio, t: Date.now() }; return; }
+      if (busy) speechSynthesis.cancel();
+      this.say(text, prio);
+    } catch (e) { this.curPrio = 0; }
+  },
+  say(text, prio) {
+    const u = new SpeechSynthesisUtterance(text), id = ++this.uid;
+    u.lang = 'id-ID'; if (this.voice) u.voice = this.voice; u.rate = 1;
+    const done = () => {
+      if (id !== this.uid) return;
+      const q = this.q; this.q = null; this.curPrio = 0;
+      if (q && Date.now() - q.t < 7000) this.speak(q.text, q.prio);
+    };
+    u.onend = done; u.onerror = done;
+    this.curPrio = prio;
+    speechSynthesis.speak(u);
+  },
+  stop() { this.q = null; this.uid++; this.curPrio = 0; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* abaikan */ } },
+  toggle() { this.on = !this.on; store.set('voice', this.on); if (!this.on) this.stop(); }
+};
+const vib = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* abaikan */ } };
+
+/* ===== Posisi: GPS atau simulasi ===== */
+let watchId = null, wakeLock = null;
+const toPos = g => ({ lat: g.coords.latitude, lon: g.coords.longitude, speed: g.coords.speed, heading: g.coords.heading, acc: g.coords.accuracy, ts: g.timestamp });
+function gpsError(err) {
+  if (err && err.code === 1) {
+    toast('Lokasi tidak bisa diakses. Izinkan lokasi untuk halaman ini, atau buka berkas aplikasi langsung di peramban. Anda juga bisa mencoba mode demo.', 8000);
+    if ((S.mode === 'watch' || S.mode === 'nav') && !S.sim) stopAll(true);
+  } else toast('Sinyal GPS belum ditemukan. Coba di area terbuka.', 6000);
+}
+function startGPS() {
+  if (watchId != null) return true;
+  if (!navigator.geolocation) { toast('Perangkat ini tidak mendukung GPS. Coba mode demo.', 5000); return false; }
+  watchId = navigator.geolocation.watchPosition(g => onPos(toPos(g)), gpsError, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  return true;
+}
+function stopGPS() { if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; }
+function getFix() {
+  return new Promise((res, rej) => {
+    if (S.pos && !S.sim && Date.now() - S.pos.ts < 60000) return res(S.pos);
+    if (!navigator.geolocation) return rej(new Error('GPS tidak tersedia'));
+    navigator.geolocation.getCurrentPosition(g => { const p = toPos(g); S.pos = p; res(p); }, e => { gpsError(e); rej(e); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+  });
+}
+async function keepAwake(on) {
+  try {
+    if (on && navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* tidak didukung */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (S.mode === 'nav' || S.mode === 'watch')) keepAwake(true); });
+
+const Sim = {
+  timer: null, s: 0, kmh: 40, last: 0,
+  run(r) {
+    this.stop(); this.s = 0; this.last = performance.now();
+    const tick = () => {
+      const n = performance.now(), dt = (n - this.last) / 1000; this.last = n;
+      this.s = Math.min(r.total, this.s + this.kmh / 3.6 * dt);
+      const p = pointAt(r.pts, r.cum, this.s), q = pointAt(r.pts, r.cum, Math.min(r.total, this.s + 10));
+      onPos({ lat: p.lat, lon: p.lon, speed: this.kmh / 3.6, heading: dist(p, q) > 1 ? bearing(p, q) : S.heading, acc: 5, ts: Date.now() });
+      if (this.s >= r.total) this.stop();
+    };
+    tick(); this.timer = setInterval(tick, 250);
+  },
+  stop() { clearInterval(this.timer); this.timer = null; }
+};
+
+function onPos(p) {
+  const prev = S.pos;
+  let hd = (p.heading != null && !isNaN(p.heading) && (p.speed == null || p.speed > 0.8)) ? p.heading : null;
+  if (hd == null && prev && dist(prev, p) > 6) hd = bearing(prev, p);
+  if (hd != null) S.heading = hd;
+  let v = 0;
+  if (p.speed != null && !isNaN(p.speed)) v = p.speed * 3.6;
+  else if (prev && p.ts > prev.ts) v = dist(prev, p) / ((p.ts - prev.ts) / 1000) * 3.6;
+  S.speedKmh = S.speedKmh * 0.3 + v * 0.7;
+  S.pos = p;
+  if (S.mode === 'nav') navTick(); else if (S.mode === 'watch') watchTick();
+  if (M.follow) centerOn(p, 0.58);
+  updateHud(); requestDraw();
+}
+
+/* ===== Peringatan titik rawan ===== */
+function aheadRay(hz) {
+  const p = S.pos, d = dist(p, hz);
+  if (d > 600) return null;
+  const da = Math.abs(angDiff(S.heading, bearing(p, hz)));
+  if (da >= 90) return null;
+  const lateral = d * Math.sin(da * RAD);
+  if (lateral > HZ[hz.type].tol) return null;
+  return d * Math.cos(da * RAD);
+}
+function announce(hz, d, stage) {
+  const m = HZ[hz.type];
+  const t = stage === 'far'
+    ? 'Perhatian, ' + lowerFirst(hzLabel(hz)) + ' ' + sayDist(d) + ' di depan. ' + m.say + ' Kurangi kecepatan, maksimal ' + m.speed + ' kilometer per jam.'
+    : hzLabel(hz) + ' di depan. Pelankan kendaraan.';
+  Voice.beep(2); Voice.speak(t, 3); vib([180, 80, 180]);
+}
+function hazardTick(cands) {
+  const v = Math.max(S.speedKmh / 3.6, 0), farBase = clamp(v * 13, 180, 420), nearD = clamp(v * 6, 60, 130), now = Date.now();
+  cands.sort((a, b) => a.d - b.d);
+  let target = null, spoke = false;
+  for (const c of cands) {
+    const hz = c.h, d = c.d, meta = HZ[hz.type];
+    if (d <= -15) continue;
+    const far = hz.type === 'tikungan' ? Math.min(farBase, 300) : farBase;
+    let st = S.said.get(hz.id);
+    if (!st || now - st.t > 240000) { st = { t: now }; S.said.set(hz.id, st); }
+    if (!target && d <= far + 60) target = c;
+    if (spoke || d <= 0) continue;
+    if (d <= far && !st.far) { st.far = true; if (d <= nearD * 1.2) st.near = true; announce(hz, d, 'far'); spoke = true; }
+    else if (d <= nearD && !st.near) { st.near = true; st.far = true; announce(hz, d, 'near'); spoke = true; }
+    else if (d <= 45 && !st.now && S.speedKmh > meta.speed + 8) { st.now = true; Voice.beep(3); Voice.speak('Kurangi kecepatan sekarang.', 4); vib([300]); spoke = true; }
+  }
+  S.target = target ? { id: target.h.id, h: target.h, d: target.d } : null;
+  renderAlert();
+}
+function renderAlert() {
+  const el = $('alert'), t = S.target;
+  if (!t || (S.mode !== 'nav' && S.mode !== 'watch')) { el.hidden = true; return; }
+  const m = HZ[t.h.type];
+  el.hidden = false; el.style.setProperty('--hz', m.color);
+  $('alIcon').textContent = m.icon;
+  $('alLabel').textContent = hzLabel(t.h);
+  $('alSub').textContent = (t.h.name && t.h.type !== 'tikungan' ? t.h.name + ' · ' : '') + (t.d > 12 ? fmtDist(t.d) + ' di depan' : 'Sedang melewati') + ' · ' + m.tip;
+  $('alLim').textContent = m.speed;
+  el.classList.toggle('over', S.speedKmh > m.speed + 5 && t.d <= 200);
+}
+
+/* ===== Navigasi dengan rute ===== */
+function navTick() {
+  const r = S.route, sn = snapToRoute(r, S.pos, S.hint);
+  if (!sn) return;
+  S.hint = sn.idx; S.along = sn.along;
+  if (sn.off > 70 && !S.sim) offRoute();
+  while (S.stepIdx < r.steps.length - 1 && r.steps[S.stepIdx].along <= S.along + 6) S.stepIdx++;
+  const st = r.steps[S.stepIdx], dS = st.along - S.along;
+  S.nextStep = { st, d: dS };
+  const marks = st.type === 'arrive' ? [200, 40] : [500, 200, 60], last = marks[marks.length - 1];
+  let tight = null;
+  for (const t of marks) if (dS <= t) tight = t;
+  if (tight != null && !S.stepSaid[S.stepIdx + ':' + tight]) {
+    for (const t of marks) if (t >= tight) S.stepSaid[S.stepIdx + ':' + t] = true;
+    let msg;
+    if (st.type === 'arrive') msg = tight === last ? st.text : 'Dalam ' + sayDist(dS) + ', tujuan Anda sudah dekat.';
+    else if (tight === last) msg = 'Sekarang, ' + lowerFirst(st.text);
+    else msg = 'Dalam ' + sayDist(dS) + ', ' + lowerFirst(st.text);
+    Voice.speak(msg, 2);
+  }
+  if (st.type === 'arrive' && dS < 25 && !S.finishing) { S.finishing = true; setTimeout(() => finishNav(true), 3500); }
+  const cands = [];
+  for (const hz of r.hz) { if (S.off.has(hz.type)) continue; const d = hz.along - S.along; if (d > -40 && d < 600) cands.push({ h: hz, d }); }
+  hazardTick(cands);
+}
+async function computeRoute(a, b, destName) {
+  const o = await osrmRoute(a, b);
+  let pois = [];
+  try { pois = await fetchRouteHazards(o.pts); } catch (e) { toast('Data titik rawan tidak termuat. Hanya tikungan tajam yang ditampilkan.', 5000); }
+  const r = prepareRoute(o.pts, o.steps, pois.concat(S.custom));
+  r.dur = o.dur; r.dest = b; r.destName = destName || 'Tujuan';
+  return r;
+}
+async function offRoute() {
+  const now = Date.now();
+  if (S.rerouting || now - S.lastReroute < 15000) return;
+  S.lastReroute = now; S.rerouting = true;
+  Voice.speak('Anda keluar dari rute. Menghitung ulang.', 2);
+  try {
+    const r = await computeRoute(S.pos, S.route.dest, S.route.destName);
+    S.route = r; S.hint = 0; S.along = 0; S.stepIdx = 1; S.stepSaid = {};
+  } catch (e) { toast('Rute baru gagal dihitung. Mencoba lagi sebentar lagi.'); }
+  S.rerouting = false; requestDraw();
+}
+
+/* ===== Mode Waspada (tanpa tujuan) ===== */
+function watchTick() {
+  if (S.speedKmh < 4 || S.heading == null) { S.target = null; renderAlert(); return; }
+  maybeRefreshArea();
+  const cands = [];
+  for (const hz of S.hz.concat(S.custom)) { if (S.off.has(hz.type)) continue; const d = aheadRay(hz); if (d != null) cands.push({ h: hz, d }); }
+  hazardTick(cands);
+}
+function maybeRefreshArea() {
+  if (S.loading || !S.pos) return;
+  const w = S.watchCenter;
+  if (!w || (w.fail ? Date.now() - w.ts > 60000 : dist(w, S.pos) > 600)) loadArea(S.pos, 1500, true);
+}
+async function loadArea(c, r, quiet, roadR) {
+  /* Hanya penjelajahan kota (roadR diberikan) yang disimpan di perangkat, supaya penguji tidak membebani server data. */
+  const key = 'area_' + c.lat.toFixed(3) + '_' + c.lon.toFixed(3) + '_' + r, cache = roadR != null;
+  const hit = cache ? store.get(key, null) : null;
+  S.loading = true; renderSheet();
+  try {
+    let list;
+    if (hit && Array.isArray(hit.list) && Date.now() - hit.ts < 7 * 864e5) list = hit.list;
+    else { list = await fetchAreaHazards(c, r, roadR); if (cache) store.set(key, { ts: Date.now(), list }); }
+    S.hz = list; S.watchCenter = { lat: c.lat, lon: c.lon, ts: Date.now() };
+    if (!quiet) toast(list.length ? list.length + ' titik rawan ditemukan di area ini.' : 'Belum ada titik rawan tercatat di area ini.');
+  } catch (e) {
+    S.netBad = true; S.watchCenter = { lat: c.lat, lon: c.lon, ts: Date.now(), fail: true };
+    toast('Data titik rawan tidak bisa dimuat. Periksa koneksi internet.', 5000);
+  }
+  S.loading = false; renderSheet(); requestDraw();
+}
+
+/* ===== Alur mulai / berhenti ===== */
+function setDemo(on) {
+  S.demo = on; M.tiles = !on;
+  $('app').classList.toggle('tiles', !on);
+  requestDraw();
+}
+function startDemo() {
+  Voice.unlock(); stopAll(true);
+  setDemo(true);
+  S.route = buildDemo(); S.mode = 'preview'; S.pos = null; S.heading = null; S.speedKmh = 0;
+  renderSheet(); fitPoints(S.route.pts);
+}
+/* Setiap pekerjaan async membawa nomor "job". Bila pengguna menekan Batal, nomor naik dan hasil yang datang terlambat dibuang. */
+async function setDestination(g, name) {
+  stopAll(true);
+  const job = ++S.job;
+  S.dest = g; S.destName = name; S.loading = true; S.loadNote = 'Mencari posisi Anda dan titik rawan di sepanjang jalan.'; S.mode = 'preview'; renderSheet();
+  let from;
+  try { from = await getFix(); } catch (e) { if (job === S.job) { S.loading = false; S.mode = 'idle'; S.dest = null; renderSheet(); } return; }
+  if (job !== S.job) return;
+  try {
+    const r = await computeRoute(from, g, name);
+    if (job !== S.job) return;
+    S.route = r; S.dest = null; S.hint = 0;
+    S.loading = false; renderSheet(); fitPoints(r.pts);
+  } catch (e) {
+    if (job !== S.job) return;
+    S.netBad = true; S.loading = false; S.mode = 'idle'; S.dest = null;
+    toast('Rute tidak bisa dihitung. Periksa koneksi internet lalu coba lagi.', 5000); renderSheet();
+  }
+}
+
+/* ===== Uji di kota nyata (Purwokerto): data OpenStreetMap asli, tanpa perlu berkendara ===== */
+async function exploreCity() {
+  stopAll(true);
+  M.zoom = 15; centerOn(CITY.center);
+  await loadArea(CITY.center, 2500, false, 1800);
+}
+async function startCityDemo(preset) {
+  Voice.unlock(); stopAll(true);
+  const job = ++S.job;
+  S.mode = 'preview'; S.route = null; S.loading = true; S.destName = preset.label; S.loadNote = 'Mencari tempat dan titik rawan di sepanjang jalan. Ini bisa memakan waktu sekitar setengah menit.'; renderSheet();
+  try {
+    const a = await geocodeFirst(preset.from, CITY.box);
+    await sleep(1100);
+    const b = await geocodeFirst(preset.to, CITY.box);
+    if (job !== S.job) return;
+    const r = await computeRoute(a, b, b.name);
+    if (job !== S.job) return;
+    r.demo = true; r.cityLabel = preset.label;
+    S.route = r; S.loading = false; renderSheet(); fitPoints(r.pts);
+  } catch (e) {
+    if (job !== S.job) return;
+    const notFound = /tidak ditemukan/.test((e && e.message) || '');
+    if (!notFound) S.netBad = true;
+    S.mode = 'idle'; S.loading = false;
+    toast(notFound ? e.message + ' Coba cari tujuan sendiri di kolom atas.' : 'Data Purwokerto tidak bisa dimuat. Periksa koneksi internet lalu coba lagi.', 6000);
+    renderSheet();
+  }
+}
+function startNav() {
+  if (!S.route) return;
+  Voice.unlock(); keepAwake(true);
+  Object.assign(S, { mode: 'nav', hint: 0, along: 0, stepIdx: 1, stepSaid: {}, target: null, finishing: false, speedKmh: 0, sim: !!S.route.demo });
+  S.said.clear();
+  const n = S.route.hz.filter(x => !S.off.has(x.type)).length;
+  Voice.speak('Navigasi dimulai. Ada ' + n + ' titik rawan di sepanjang rute. Saya akan memberi peringatan sebelum Anda tiba di sana.', 2);
+  M.follow = true; M.zoom = Math.max(M.zoom, 16.5);
+  centerOn(S.pos || S.route.pts[0], 0.58);
+  if (S.route.demo) Sim.run(S.route); else if (!startGPS()) { stopAll(true); return; }
+  renderSheet(); updateHud(); syncRecenter();
+}
+function startWatch() {
+  Voice.unlock(); keepAwake(true); stopAll(true);
+  if (!startGPS()) return;
+  Object.assign(S, { mode: 'watch', route: null, dest: null, target: null, watchCenter: null });
+  S.said.clear();
+  Voice.speak('Mode waspada aktif. Saya akan memberi peringatan bila ada sekolah, masjid, penyeberangan, atau tikungan tajam di depan Anda.', 2);
+  M.follow = true; M.zoom = Math.max(M.zoom, 16);
+  if (S.pos) { centerOn(S.pos, 0.58); maybeRefreshArea(); }
+  renderSheet(); syncRecenter();
+}
+function finishNav(arrived) {
+  stopAll(true);
+  if (arrived) toast('Perjalanan selesai. Terima kasih sudah berkendara dengan hati-hati.', 5000);
+}
+function stopAll(silent) {
+  Sim.stop(); stopGPS(); keepAwake(false);
+  if (!silent) Voice.stop();
+  if (S.demo) setDemo(false);
+  S.job++;
+  if (S.sim) { S.pos = null; S.heading = null; S.speedKmh = 0; } // posisi simulasi tidak boleh dipakai sebagai posisi nyata
+  Object.assign(S, { mode: 'idle', route: null, dest: null, target: null, nextStep: null, finishing: false, rerouting: false, sim: false, loading: false });
+  M.follow = false;
+  $('alert').hidden = true; $('nav').hidden = true; $('recenter').hidden = true;
+  renderSheet(); requestDraw();
+}
+/* ===== Tampilan panel bawah ===== */
+function legend() {
+  return h('div', { class: 'legend' }, HZ_ORDER.map(t => {
+    const m = HZ[t];
+    return h('button', {
+      type: 'button', 'aria-pressed': String(!S.off.has(t)), style: '--c:' + m.color,
+      onclick: () => { if (S.off.has(t)) S.off.delete(t); else S.off.add(t); store.set('off', [...S.off]); renderSheet(); requestDraw(); }
+    }, h('span', { class: 'i', 'aria-hidden': 'true' }, m.icon), h('span', null, h('b', null, m.label), h('small', null, 'maks ' + m.speed + ' km/jam')));
+  }));
+}
+function voiceRow() {
+  return h('div', { class: 'row' },
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => { Voice.toggle(); renderSheet(); if (Voice.on) Voice.speak('Suara aktif.', 1); } }, 'Suara: ' + (Voice.on ? 'Aktif' : 'Mati')),
+    h('button', { class: 'btn ghost', type: 'button', onclick: testVoice }, 'Tes suara'));
+}
+function testVoice() {
+  Voice.unlock();
+  if (!Voice.on) { toast('Suara sedang mati. Nyalakan dulu.'); return; }
+  if (!('speechSynthesis' in window)) { toast('Perangkat ini tidak mendukung suara pengarahan.', 5000); return; }
+  Voice.beep(2);
+  Voice.speak('Perhatian, sekolah dua ratus meter di depan. Banyak anak menyeberang. Kurangi kecepatan, maksimal dua puluh lima kilometer per jam.', 3);
+}
+function hzSummary(hz) {
+  const cnt = {};
+  for (const x of hz) cnt[x.type] = (cnt[x.type] || 0) + 1;
+  return h('div', { class: 'chips' }, HZ_ORDER.filter(t => cnt[t]).map(t => h('span', { class: 'chip' }, HZ[t].icon + ' ' + cnt[t] + ' ' + HZ[t].label.toLowerCase())));
+}
+function hzItems(list, base) {
+  return list.map(x => h('li', null, h('span', { class: 'ic', 'aria-hidden': 'true' }, HZ[x.type].icon), h('span', null, hzLabel(x) + (x.name && x.type !== 'tikungan' ? ' · ' + x.name : '')), h('span', { class: 'd' }, fmtDist(Math.max(0, x.along - base)))));
+}
+function speedSeg() {
+  return h('div', { class: 'seg' }, h('span', null, 'Kecepatan simulasi'), [20, 40, 60].map(v => h('button', {
+    type: 'button', 'aria-pressed': String(Sim.kmh === v),
+    onclick: () => { Sim.kmh = v; renderSheet(); }
+  }, v + ' km/jam')));
+}
+function netNote() {
+  if (location.protocol === 'file:') return 'Halaman ini dibuka dari berkas lokal, sehingga OpenStreetMap menolak ubin peta (kode 403) karena tidak ada alamat situs asal. Taruh berkas di hosting HTTPS, atau jalankan server lokal, lalu buka lewat alamatnya.';
+  return 'Layanan peta online tidak terjangkau dari halaman ini. Mode demo tetap berjalan. Untuk peta dan GPS sungguhan, buka aplikasi dari alamat yang dihosting, di peramban biasa.';
+}
+function voiceInfo() {
+  if (!('speechSynthesis' in window)) return 'Perangkat ini tidak mendukung suara pengarahan.';
+  return Voice.voice ? 'Suara terpilih: ' + Voice.voice.name + ' (' + Voice.voice.lang + ').' : 'Suara Indonesia belum ditemukan, jadi dipakai suara bawaan perangkat dan bisa terdengar kurang jelas. Pasang suara Indonesia di pengaturan teks-ke-ucapan.';
+}
+function citySection() {
+  const off = S.netBad || S.loading;
+  return h('div', null,
+    h('h2', null, 'Coba di ' + CITY.name),
+    h('p', null, 'Memakai data jalan dan titik rawan OpenStreetMap yang asli, tanpa perlu berkendara. Butuh internet.'),
+    h('div', { class: 'col' },
+      h('button', { class: 'btn ghost block', type: 'button', disabled: off, onclick: exploreCity }, S.loading ? 'Memuat…' : 'Lihat titik rawan di peta'),
+      CITY.routes.map(p => h('button', { class: 'btn ghost block', type: 'button', disabled: off, onclick: () => startCityDemo(p) }, 'Simulasi: ' + p.label))));
+}
+function testNotes() {
+  const L = [];
+  L.push('Catatan uji Peta Waspada, ' + new Date().toLocaleString('id-ID'));
+  L.push('Peramban: ' + navigator.userAgent);
+  L.push('Halaman: ' + location.protocol + '//' + (location.host || '(berkas lokal)'));
+  L.push(voiceInfo());
+  L.push('Ubin peta gagal dimuat: ' + tileFails + ' kali');
+  L.push('Titik rawan termuat di peta: ' + S.hz.length);
+  if (S.route) L.push('Rute aktif: ' + fmtDist(S.route.total) + ', ' + S.route.hz.length + ' titik rawan');
+  L.push('Laporan titik rawan dari penguji: ' + (S.custom.length || 'tidak ada'));
+  for (const c of S.custom) L.push('- ' + HZ[c.type].label + ' di ' + c.lat.toFixed(5) + ', ' + c.lon.toFixed(5));
+  return L.join('\n');
+}
+async function copyNotes() {
+  const text = testNotes();
+  try { await navigator.clipboard.writeText(text); S.notesText = ''; renderSheet(); toast('Catatan disalin. Tempel ke pesan Anda.'); }
+  catch (e) {
+    S.notesText = text; renderSheet();
+    setTimeout(() => { const t = $('notes'); if (t) { t.focus(); t.select(); } }, 50);
+    toast('Teks catatan sudah dipilih. Salin secara manual.');
+  }
+}
+function testerSection() {
+  return h('div', null,
+    h('p', null, 'Bantu uji: coba demo atau simulasi, lalu salin catatan ini dan kirim ke pengembang bersama komentar Anda. Catatan hanya disalin saat Anda menekan tombolnya.'),
+    h('button', { class: 'btn ghost block', type: 'button', onclick: copyNotes }, 'Salin catatan uji'),
+    S.notesText ? h('textarea', { id: 'notes', readonly: true, 'aria-label': 'Catatan uji' }, S.notesText) : null);
+}
+function dataNote() {
+  return h('p', { class: 'note' }, 'Data titik rawan berasal dari OpenStreetMap dan belum tentu lengkap. Tahan jari di peta untuk melaporkan titik yang belum ada. Peringatan tidak menggantikan kewaspadaan Anda.');
+}
+
+function renderSheet() {
+  const sh = $('sheet');
+  let kids = [];
+  if (S.mode === 'idle') {
+    kids = [
+      h('h1', null, 'Peta Waspada'),
+      h('p', null, 'Peta yang memberi tahu ada sekolah, masjid, penyeberangan, atau tikungan tajam sebelum Anda sampai di sana.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', type: 'button', onclick: startWatch }, 'Mode Waspada'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: startDemo }, 'Demo tanpa internet')),
+      h('p', { class: 'note' }, 'Mode Waspada memantau jalan di depan Anda tanpa perlu memilih tujuan. Untuk rute, cari tujuan di kolom atas.'),
+      S.netBad ? h('p', { class: 'note' }, netNote()) : null,
+      citySection(),
+      h('h2', null, 'Titik rawan yang ditampilkan'),
+      legend(),
+      h('h2', null, 'Suara pengarahan'),
+      voiceRow(),
+      h('p', { class: 'note' }, voiceInfo()),
+      h('h2', null, 'Untuk penguji'),
+      testerSection(),
+      dataNote()
+    ];
+  } else if (S.mode === 'preview' && !S.route) {
+    kids = [h('h1', null, 'Menghitung rute…'), h('p', null, (S.destName || 'Tujuan') + '. ' + (S.loadNote || 'Mencari rute dan titik rawan.')), h('button', { class: 'btn ghost block', type: 'button', onclick: () => stopAll() }, 'Batal')];
+  } else if (S.mode === 'preview') {
+    const r = S.route, vis = r.hz.filter(x => !S.off.has(x.type));
+    kids = [
+      h('h1', null, r.destName || 'Tujuan'),
+      h('div', { class: 'stats' }, h('div', null, h('b', null, fmtDist(r.total)), h('span', null, 'jarak')), h('div', null, h('b', null, fmtMin(r.dur || r.total / 9)), h('span', null, 'perkiraan')), h('div', null, h('b', null, String(vis.length)), h('span', null, 'titik rawan'))),
+      vis.length ? hzSummary(vis) : h('p', null, 'Tidak ada titik rawan tercatat di rute ini.'),
+      vis.length ? h('ul', { class: 'list' }, hzItems(vis.slice(0, 6), 0)) : null,
+      vis.length > 6 ? h('p', null, '+ ' + (vis.length - 6) + ' titik lainnya di sepanjang rute.') : null,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', type: 'button', onclick: startNav }, r.demo ? 'Mulai simulasi' : 'Mulai navigasi'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => stopAll() }, 'Batal')),
+      r.fake ? h('p', { class: 'note' }, 'Ini rute contoh di peta kosong. Titik dan jalan hanya untuk memperagakan suara dan peringatan. Ubah kecepatan simulasi saat berjalan untuk mencoba peringatan melaju terlalu cepat.')
+        : r.demo ? h('p', { class: 'note' }, 'Simulasi: Anda tidak perlu bergerak. Posisi berjalan sendiri di jalan nyata dengan data OpenStreetMap, jadi ucapan dan peringatannya sama seperti saat berkendara. Ubah kecepatan simulasi untuk mencoba peringatan melaju terlalu cepat.') : null,
+      voiceRow()
+    ];
+  } else if (S.mode === 'nav') {
+    kids = [
+      h('div', { class: 'hud' },
+        h('div', { class: 'spd' }, h('span', { id: 'hudSpd' }, '0'), h('small', null, 'km/jam')),
+        h('div', { class: 'info' }, h('div', null, h('b', { id: 'hudRem' }, '-'), ' lagi'), h('div', { id: 'hudEta', style: 'color:var(--muted)' }, ''))),
+      h('h2', null, 'Titik rawan di depan'),
+      h('ul', { class: 'list', id: 'hudAhead' }),
+      S.sim ? speedSeg() : null,
+      h('div', { class: 'row', style: 'margin-top:12px' },
+        h('button', { class: 'btn danger', type: 'button', onclick: () => stopAll() }, 'Akhiri'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { Voice.toggle(); renderSheet(); } }, 'Suara: ' + (Voice.on ? 'Aktif' : 'Mati')))
+    ];
+  } else if (S.mode === 'watch') {
+    kids = [
+      h('div', { class: 'hud' },
+        h('div', { class: 'spd' }, h('span', { id: 'hudSpd' }, '0'), h('small', null, 'km/jam')),
+        h('div', { class: 'info' }, h('div', null, h('b', null, 'Mode Waspada')), h('div', { id: 'hudEta', style: 'color:var(--muted)' }, S.pos ? (S.loading ? 'Memuat titik rawan sekitar…' : S.hz.length + ' titik rawan dimuat di sekitar Anda') : 'Mencari sinyal GPS…'))),
+      h('h2', null, 'Di depan Anda'),
+      h('ul', { class: 'list', id: 'hudAhead' }),
+      h('div', { class: 'row', style: 'margin-top:12px' },
+        h('button', { class: 'btn danger', type: 'button', onclick: () => stopAll() }, 'Berhenti'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { Voice.toggle(); renderSheet(); } }, 'Suara: ' + (Voice.on ? 'Aktif' : 'Mati')))
+    ];
+  }
+  sh.replaceChildren(...kids.filter(Boolean));
+  if (S.mode === 'nav' || S.mode === 'watch') updateHud();
+  $('app').style.setProperty('--sheet-h', sh.offsetHeight + 'px');
+}
+
+function updateHud() {
+  const nav = $('nav');
+  if (S.mode === 'nav' && S.nextStep) {
+    const st = S.nextStep.st;
+    nav.hidden = false;
+    $('navArrow').textContent = st.arrow;
+    $('navDist').textContent = fmtDist(S.nextStep.d);
+    $('navText').textContent = st.text;
+    $('navStreet').textContent = '';
+  } else nav.hidden = true;
+  const sp = $('hudSpd');
+  if (!sp) return;
+  sp.textContent = String(Math.round(S.speedKmh));
+  if (S.mode === 'nav' && S.route) {
+    const rem = Math.max(0, S.route.total - S.along), secs = S.route.dur * rem / (S.route.total || 1);
+    $('hudRem').textContent = fmtDist(rem);
+    $('hudEta').textContent = 'Tiba sekitar ' + clock(secs) + ' · ' + fmtMin(secs);
+    const ahead = S.route.hz.filter(x => !S.off.has(x.type) && x.along > S.along - 10).slice(0, 4);
+    const ul = $('hudAhead');
+    ul.replaceChildren(...(ahead.length ? hzItems(ahead, S.along) : [h('li', null, 'Tidak ada titik rawan lagi di rute ini.')]));
+  } else if (S.mode === 'watch') {
+    const ul = $('hudAhead');
+    const cands = [];
+    if (S.pos && S.heading != null && S.speedKmh >= 4) for (const hz of S.hz.concat(S.custom)) { if (S.off.has(hz.type)) continue; const d = aheadRay(hz); if (d != null && d < 500) cands.push({ h: hz, d }); }
+    cands.sort((a, b) => a.d - b.d);
+    const items = cands.slice(0, 4).map(c => h('li', null, h('span', { class: 'ic', 'aria-hidden': 'true' }, HZ[c.h.type].icon), h('span', null, hzLabel(c.h) + (c.h.name && c.h.type !== 'tikungan' ? ' · ' + c.h.name : '')), h('span', { class: 'd' }, fmtDist(c.d))));
+    ul.replaceChildren(...(items.length ? items : [h('li', null, S.pos ? 'Belum ada titik rawan di depan.' : 'Menunggu posisi Anda…')]));
+  }
+}
+
+/* ===== Pencarian ===== */
+$('search').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('q').value.trim(), box = $('results');
+  if (!q) return;
+  $('go').disabled = true;
+  box.replaceChildren(h('li', { style: 'padding:10px 12px;color:var(--muted)' }, 'Mencari…')); box.hidden = false;
+  try {
+    const list = await geocode(q);
+    if (!list.length) { box.replaceChildren(h('li', { style: 'padding:10px 12px;color:var(--muted)' }, 'Tempat tidak ditemukan. Coba nama jalan atau kota yang lebih lengkap.')); }
+    else box.replaceChildren(...list.map(r => h('li', null, h('button', { type: 'button', onclick: () => { box.hidden = true; $('q').value = r.name; setDestination({ lat: r.lat, lon: r.lon }, r.name); } }, r.name, h('small', null, r.full)))));
+  } catch (err) {
+    S.netBad = true;
+    box.replaceChildren(h('li', { style: 'padding:10px 12px;color:var(--muted)' }, 'Pencarian tidak bisa dijangkau. Periksa koneksi internet, atau coba mode demo.'));
+    if (S.mode === 'idle') renderSheet();
+  }
+  $('go').disabled = false;
+});
+$('q').addEventListener('input', () => { if (!$('q').value) $('results').hidden = true; });
+$('recenter').addEventListener('click', () => { if (!S.pos) return; M.follow = true; centerOn(S.pos, 0.58); syncRecenter(); });
+
+/* ===== Mulai ===== */
+function init() {
+  S.custom = store.get('custom', []);
+  S.off = new Set(store.get('off', []));
+  Voice.init();
+  readColors();
+  resize();
+  if (window.ResizeObserver) new ResizeObserver(resize).observe($('app')); else window.addEventListener('resize', resize);
+  new MutationObserver(() => { readColors(); requestDraw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); requestDraw(); });
+  $('app').classList.add('tiles');
+  renderSheet();
+  /* Tanpa ubin peta (offline atau dibatasi), tampilkan rute demo agar halaman tidak kosong. */
+  setTimeout(() => { if (S.mode === 'idle' && tileFails >= 3 && !gest.t) { S.netBad = true; startDemo(); } }, 2600);
+}
+init();
+</script>
+</body>
+</html>
